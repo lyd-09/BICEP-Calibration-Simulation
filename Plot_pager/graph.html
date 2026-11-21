@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Interactive Image + Pager</title>
+  <link rel="stylesheet" href="pager.css">
+  <style>
+    /* Floating number tooltip on hover */
+    #hover-data {
+      position: fixed;
+      display: none;
+      background: rgba(0, 0, 0, 0.85);
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: sans-serif;
+      font-size: 13px;
+      pointer-events: none; /* Prevents tooltip from blocking mouse hover */
+    }
+    /* Optional: Hide the default pager button table if you only want image clicks */
+    #detail_plot_options {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. MAIN IMAGE WITH CLICKABLE HOTSPOTS -->
+  <img src="Cold_REAL.png" usemap="#data-map" alt="Main Overview">
+
+  <map name="data-map">
+    <!-- Region 1: Circle at X=120, Y=150 with radius 25 -->
+    <area shape="circle" coords="120,150,25" href="#"
+          data-number="148.5"
+          data-point="pt1"
+          alt="Point 1">
+
+    <!-- Region 2: Rectangle from (250,80) to (320,140) -->
+    <area shape="rect" coords="250,80,320,140" href="#"
+          data-number="92.1"
+          data-point="pt2"
+          alt="Point 2">
+  </map>
+
+  <!-- Floating box that shows the numbers when hovering -->
+  <div id="hover-data"></div>
+
+  <!-- 2. DETAIL IMAGE CONTROLLED BY PAGER.JS -->
+  <div id="detail-container" style="display: none; margin-top: 20px;">
+    <img id="detail_plot" src="" alt="Selected Point Detail">
+  </div>
+
+  <script src="pager.js"></script>
+  <script>
+    // Initialize Pager for the secondary detail image
+    var pager = new Pager();
+    var opts = {
+      'Point|pt': ['pt1', 'pt2']
+      // You can still add extra toggles here (e.g., 'View|v': ['raw', 'zoom'])
+    };
+
+    pager.link('#detail_plot', opts, function(p) {
+      return 'detail_' + p.pt + '.png';
+    });
+
+    // Attach hover and click behavior to all hotspot areas
+    var tooltip = document.getElementById('hover-data');
+    var areas = document.querySelectorAll('area');
+
+    areas.forEach(function(area) {
+      // Show and move the data number on hover
+      area.addEventListener('mousemove', function(e) {
+        tooltip.style.display = 'block';
+        tooltip.style.left = (e.clientX + 12) + 'px';
+        tooltip.style.top = (e.clientY + 12) + 'px';
+        tooltip.textContent = 'Data: ' + area.getAttribute('data-number');
+      });
+
+      // Hide number when leaving the point
+      area.addEventListener('mouseout', function() {
+        tooltip.style.display = 'none';
+      });
+
+      // Switch the Pager image when clicked
+      area.addEventListener('click', function(e) {
+        e.preventDefault();
+        var selectedPoint = area.getAttribute('data-point');
+        
+        // Reveal the detail container and tell Pager to load that point's image
+        document.getElementById('detail-container').style.display = 'block';
+        pager.setparams({ pt: selectedPoint });
+      });
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,498 @@
+\documentclass[twoside]{article}
+
+\usepackage{fullpage}
+
+\usepackage{amssymb}
+\usepackage[table,xcdraw]{xcolor}
+\usepackage{amsmath}
+\usepackage[english]{babel}
+\linespread{1.05}
+\usepackage{microtype}
+\usepackage[footnotesize,labelfont=bf]{caption}
+\usepackage{lettrine}
+\usepackage{graphicx}
+%\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{amsmath}
+%\usepackage[singlelinecheck=false, justification=raggedright]{caption}
+\usepackage{graphicx}
+
+
+
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\renewcommand*\familydefault{\sfdefault}
+\usepackage{sansmathfonts}
+
+%\usepackage[hmarginratio=1:1,top=20mm,bottom=30mm,right=15mm,left=15mm,columnsep=20pt]{geometry}
+%\usepackage{multicol} 
+\usepackage{booktabs}
+\usepackage{float} 
+\usepackage{subfigure}
+\usepackage{paralist} 
+\usepackage{dblfloatfix}
+
+\usepackage{bm}
+\usepackage{gensymb}
+
+\usepackage{hyperref}
+
+\usepackage{abstract}
+\renewcommand{\abstractnamefont}{\bfseries}
+%\renewcommand{\abstracttextfont}{\slshape\small\itshape}
+\usepackage{titlesec}
+%\renewcommand\thesection{\Roman{section}} 
+%\renewcommand\thesubsection{\Alph{subsection}} 
+\titleformat{\section}[block]{\large\centering}{\thesection.}{1em}{} 
+\titleformat{\subsection}[block]{\large\centering}{\thesubsection.}{1em}{}
+
+\usepackage{fancyhdr} 
+\pagestyle{fancy} 
+\fancyfoot{} 
+\fancyfoot[RO,LE]{\thepage} 
+
+\fancypagestyle{style1}{
+\fancyhf{}
+\chead[Physical Optics Simulation]{Lydia James}
+\rfoot[]{Page \thepage}
+\lfoot[Page \thepage]{}
+}
+
+\pagestyle{style1}
+
+% \fancypagestyle{style2}{
+% \fancyhf{}
+% \rfoot[]{Page \thepage}
+% \lfoot[Page \thepage]{}
+% }
+
+
+
+\title{\vspace{-18mm}\fontsize{18pt}{20pt}\selectfont\textbf{Physical Optics Sim - Documentation}}
+
+\author{
+\large
+\text{Lydia James}\\[2mm]
+}
+\date{July, 31st 2026}
+
+
+
+\begin{document}
+\maketitle
+
+
+%\begin{multicols*}{2}
+\section*{\centering{\textbf{Purpose}}}
+This code implements fresnel and fraunhofer diffraction techniques as well as beam steering to accurately incorporate all aspects of the BICEP Array calibration process. Replicating this process can allow us to compare the data from the telescope beam maps to the simulations maps. Ultimatly finding a quantitative assessment of how the mirror non-flatness might be affecting areas of the beam maps. 
+
+\subsection*{\centering{\textbf{Global Variables}}}
+Global variables allow for customazation of the simulation. The variables are as follows:
+\begin{table}[H]
+    \begin{center}
+        \begin{tabular}{|c|c|}
+        \hline
+        Variable & What it does\\
+        \hline\hline
+            N & number of grid points\\
+            Radius & Radius of circular aperture \\
+            dx & spacing between grid points \\
+            edge taper & controls the gaussian fade\\
+            theta 1 and theta 2 & Steering angles for tilt adjustments \\
+            lamda & wavelength of light being observed\\
+            mirror coord &  Cartesian coordinates for the mirror system\\
+            window size & Size of the grid used in Fresnel diffraction \\
+            phase gradient & . \\
+            z far & Far-field distance in () \\
+            k & wavenumber\\
+        \hline
+        \end{tabular}
+    \end{center}
+    \caption{Available variables}
+\end{table}
+
+
+N number approximated for optimalization via the equation below:
+\begin{equation}
+    \Delta \text{x} \lessdot \frac{\lambda \text{z}}{2 \text{Aperture Width}}
+\end{equation}
+
+Giving us about a N number for pixels at 125. 
+
+
+\section*{\centering{\textbf{Aperture Creation}}}
+The aperture function focuses on creating a 2d spatial grid that defines a circular aperture.
+ It uses an N number of grid points along each axis, and grid spacing (dx) in the x and y directions.
+ The aperture is gnerated with a Gaussian edge taper to simulate real teqniques. This means that some of the parts of the grid
+ are non-zero, simulating a circular aperture. The function used to help create this is as follows:
+ \begin{equation*}
+    r = \sqrt{x[i,j]^2 + y[i,j]^2}
+\end{equation*}
+
+
+The dx remains the same for the aperture function and the fresnel function, since both use the same physical grid spacing. (1)
+
+The coordinate array is centered at zero and a gaussian taper is applied to replicate the illumination of the aperture in experimental values.
+
+Beam steering teqniques are also applied during this step using a tilt phase calculation for the whole grid. This calculation can be seen below.
+\begin{equation*}
+    \phi = k(xcos(theta) + ysin(theta))tan(\alpha)
+\end{equation*}
+
+In order to steer the beam source two different angles must be defined. Here, there is a tilt angle ($$\alpha$$) and a rotation angle ($$\theta$$) on the x-axis. (insert ref)
+
+alpha steer is the tilt angle. This describes the angle the beam makes in the z direction.
+
+theta steer is the azamuth angle, which is the xy direction that the beam is leaning in. 
+
+spactial frequencies and slope can then be defined using trigonometry. 
+
+When both angles are zero, the tilt phase is zero, meaning that the beam is pointing straight ahead. 
+
+If you want to steer along the x or the y axis (right or left) the theta steer angle can be changed to achieve this. 
+
+This method can then be applied to different scenarios to achieve different directional steering.
+
+Lastly, an adjustment is applied to ensure that the physics remains accurate.
+\begin{equation}
+    \exp(1i * tilt_phase)
+\end{equation}
+(insert ref)
+
+% NOT USED ANYMORE : Inside the aperture function a padding was implemented depending on the N scaling factors for both the N of the aperture, and intended N of the mirror. This was to keep to ensure that the matricies were still able to be multiplied by one another, the zero padding was added to the aperture if the N of the mirror exceeded that of the aperture space. This often occured to enhance the images of the far field beam without cutting into processing time. Additionally, keeping in mind the Angular Spectrum method, the sampling criteria was observed. This was to ensure that the Z progoation distance is greater than or equal to the Zmin distance calculated by the equation below:
+% \begin{equation}
+%     Z_{min} = \frac{N_{Mirror}(dx_{mirror}^2)}{\lambda}
+% \end{equation}
+
+
+\section*{\centering{\textbf{Mirror Creation}}}
+The mirror function creates new coordinates that can be used for the fresnel calculation and later on in the fraunhofer calculation.
+
+Since the mirror is non uniform, this fucntion helps to ensure that the fft used in the fraunhofer far field calculation is still accurate. This is where the lengths and widths of the codes are used to calculate a center for the mirror, along with ensuring that the dx or physical grid spacing is still accurate in both the x and y directions since one side will be longer than the other.
+
+This function also focuses on applying the tilted coordinates forward along the y axis. 
+
+
+DISTORTION:
+When considering the non-flatness of the mirror, data points were used from (insert reference). I was able to reference code that was used in another paper (reference) to load in the photogrametry data points and bilinearly interpolate them into a digital representation. This representation can then be swapped into the simulation to replicate the actual mirror used in the calibration process.
+
+
+\section*{\centering{\textbf{Fresnel Diffraction}}}
+This function uses fresnel teqniques as found in (ref Optical physics third edition) to calculated the diffraction pattern from the aperture onto the mirror. 
+Rather than using an FFT here, a double for loop is utilized with the diffraction by Huygen's principle:
+\begin{equation*}
+    E(x',y') = \iint A(x,y) \frac{e^{ikd}}{d} dx dy 
+\end{equation*}
+This ensures that the actual math for the Fresnel diffraction is preserved and accurate in the near field, rather than approximating it with FFT teqniques. 
+
+This function also accounts for the complex phase shift that is created from the tilted mirror 
+
+% also known as rayleigh - sommerfeld/fresnel integral
+
+SPEED FOR LOOPS
+One of the barriers for this kind of loop is how its processed. 
+
+
+% Documentation reference:
+% https://ar5iv.labs.arxiv.org/html/1304.1203
+
+% https://opg.optica.org/directpdfaccess/83cda41c-9881-4669-beb4fff4cef8259a_242526/ol-37-19-4128.pdf?da=1&id=242526&seq=0&mobile=no
+
+
+
+% ACCOMODATING THE ANGLED REFLECTION:
+% (multiply by -1 terminology)
+% Since the Fraunhofer calculation is simulated as it reflects off the mirror at a 45 degree angle, the Near field output needs to be multiplied by -1 to account for this change in direction. 
+% According to Euler's formula, we can multiply the following phase shift by the produced output to achieve this effect.
+%  \begin{equation*}
+%     e^{i \pi} = cos(\pi) + i sin(\pi) = -1 + 0j = -1
+% \end{equation*}
+\subsection*{\centering{\textbf{Phase Adjustment for Non-flat Mirror}}}
+
+This function applies a phase mesh to change the complex fields of the Near field output. The following phase array helps to convert uneven surface height on the mirror map into a phase delay map.
+
+\begin{equation}
+    \phi(x,y) = \frac{2 \pi}{\lambda} 2 h(x,y)
+\end{equation}
+
+This equation is broken down in the function to calculate the phase mask (derived from Eulers formula) and tranform the real numbers into complex 2d phasors. That are then matrix multiplied to give an output of the uneven mirror. 
+
+
+\section*{\centering{\textbf{Fraunhofer Diffraction}}} A two step propogation:
+When doing Fraunhofer diffraction from the plane of the mirror to the far field, an FFT can be used. 
+
+%Peak Normalization teqniques are used to better view the diffraction patterns. 
+Both a log scale and the linear scale of the FFTs are visable below:
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.5\textwidth]{diagram.jpg}
+%     \caption{Energy diagram for the SN1 reaction}
+% \end{figure}
+
+The nearfield output from the fresnel diffraction function is input into the fraunhoffer function. 
+This allows for all features applied to be carried through accurately into the far field projection. 
+
+Fresnel diffraction ingegral caluclation using a single FFT method explicity includes the distance and quadratic phase factor to output a grid in physical mm of distance. 
+To go from this output to an angular deviation, the following equation can be used:
+ \begin{equation*}
+    \tan(\theta_x) = \frac{x_2}{z_1}
+\end{equation*}
+Where z1 is the Far Field propogation distance. This formula yields an angle in radians which can then be converted to degrees for plot interpretation.
+
+When considering the uneven axis on the mirror and how that's handled in the FFT we have to keep in mind the inverse relation with spatial dimensions.
+ \begin{equation*}
+    f_x \propto \frac{1}{\delta x} 
+\end{equation*}
+Since the mirror coordinates are stretched along the x-axis the FFT patern needs to look compressed on the x-axis.
+
+Hygens principle for explination of variable c 
+FOURIER SHIFT THEROEM:
+
+Have to try beam tracking, to find out where the fft is projecting to, and then center the frame around that.
+
+FIXING THE RADICAL TWO Y AXIS COMPRESSION
+
+Optical propogation law:
+\begin{equation}
+    Delta_{x out} = \frac{\lambda_z}{L_x}
+\end{equation}
+
+Where $L_x$ is equal to $N_x$ times $\Delta_{x in}$.
+
+\begin{equation}
+    \Delta_{y out} = \frac{\lambda_z}{L_y}
+\end{equation}
+
+Where $L_y$ is equal to $N_y$ times $\Delta_{y in}$.
+
+When the intermediate aperture of the near field mirror is used, the FFT calculation compresses the image in the y axis direction. This can be adjusted in the plotting steps when the y max and mins are calculated for the FFT plot. An adjustment factor of root two can help to recenter the image. 
+
+Normalization teqnuiques for graph comparision with difference between the flat and nonflat mirror fft.
+
+Parseval's theorem:
+
+
+
+This helps to ensure that even when different padding sizes are used, the total integrated energy still equals 1.0
+
+\section*{\centering{\textbf{Analysis}}}
+Fitting to an eliptical 2D gaussian. 
+
+\begin{equation}
+    \delta (x) = \frac{1}{\omega} e^{-\frac{1}{2}(x - \mu)^T \epsilon (x - \mu)}
+\end{equation}
+where epsilon equals the precision matrix:
+\begin{equation}
+    \epsilon = \begin{bmatrix}
+        r_{x}^2 & r_{xy}^2 \\
+        r_{xy}^2 & r_{y}^2
+    \end{bmatrix}
+\end{equation}
+
+or using our precision matrix notation:
+\begin{equation}
+    \epsilon = \begin{bmatrix}
+        \sigma^2(1+P) & \sigma^2 C \\
+        \sigma^2 C & \sigma^2 (1-P)
+    \end{bmatrix}
+\end{equation}
+
+This helped to tell us how far the nonflatness of the mirror spread or compressed the beam.
+
+In this teqnique the normalized integral comparision is used to avoid losses in total energy concerning the beams shape. 
+
+\begin{table}[H]
+    \begin{center}
+        \begin{tabular}{|c|c|}
+        \hline
+        Variable & What it does\\
+        \hline\hline
+            $xy$ & Frequency Coordinates\\
+            omega & Radius of circular aperture \\
+            $mu_x$ & Mean peak (center) along the x-axis \\
+            $mu_y$ & Mean peak along the y-axis\\
+            $r_x2$ & Precision matrix variable. Width along the x-axis \\
+            $r_y2$ & Precision matrix variable. Width along y axis.\\
+            $r_xy2$ &  Precision matrix variable. Tilt or rotation of the eliptical beam. \\
+            $\omega$ &  scaling factor \\
+        \hline
+        \end{tabular}
+    \end{center}
+    \caption{Available variables for gaussian fit function}
+\end{table}
+
+The max peak of the gaussian difference can help to indicate how severe the wavefront distortions from the non flat mirror are. 
+
+If the $r_x$ and $r_y$ values in the precision matrix are highly unequal this can indicate an elliptical beam. Given that the simulation is mostly ran with a 45 degree tilt on the mirror, this ellipticity should be expected. 
+
+REMOVING THE TILT BEFORE ANALYSIS:
+
+%didnt work
+% When the nearfield space is tilted at any degree, the calculated FFT undergoes a fourier shift theorem, or a phase ramp shift. This can be corrected for optimal viewing by using the grating euqation below to adjust the final output frame for the FFT graph effectivly recentering the far field projection back to zero zero. 
+%  \begin{equation*}
+%     \Delta_{f_x} =  \frac{\sin(\theta_{tilt})}{\lambda} 
+% \end{equation*}
+
+Scalar diffraction theory
+
+
+
+
+
+Coordinate rotation matrix to fix FFT stretching in gaussian elliptical
+Need to rotate the plane in the frequency domain, due to FFT
+Created from tilt in mirror plane. 
+A matrix like the one below can be considered:
+\begin{equation}
+    \begin{bmatrix}
+        E_{xx} & E_{xy}\\
+        E_{xy} & E_{yy}
+    \end{bmatrix}
+\end{equation}
+
+Where the variables mean the following:
+\begin{equation}
+    E_{xx} = \sigma_{x}^2 cos^2(\theta) + \sigma_{y}^2 sin^2(\theta)
+\end{equation}
+\begin{equation}
+    E_{yy} = \sigma_{x}^2 sin^2(\theta) + \sigma_{y}^2 cos^2(\theta)
+\end{equation}
+\begin{equation}
+    E_{xy} = (\sigma_{x}^2 - \sigma_{y}^2) sin(\theta) cos(\theta)
+\end{equation}
+
+$fy_prjected$ helps to counterbalance the inverse spatial compression alighning the covariance matrix back into circular dimensions.
+
+
+% Global scaling for FFT:
+% \begin{equation*}
+%     \Delta f_x = \frac{1}{N \cdot \Delta x}
+% \end{equation*}
+% The output grid of an FFT is typically in meters (-1), these spatial frequencies map to physical angles in radians using the light's wavelength:
+% \begin{equation*}
+%     \Delta \theta_x = \frac{\lambda}{N \cdot \Delta x}
+% \end{equation*}
+\section*{\centering{\textbf{Analysis}}}
+\begin{table}[h]
+\centering
+\caption{Far-Field Comparison of Original vs. New Near-Field Surfaces}
+\label{tab:surface_comparison}
+\begin{tabular}{l c c r}
+\hline
+\textbf{Beam Parameter} & \textbf{Original Surface} & \textbf{New Surface} & \textbf{Physical Impact} \\
+\hline
+Peak Amplitude ($1/\omega$) & 0.47528 & 0.45761 & -3.7\% Power attenuation \\
+Center Shift X ($\mu_x$) & -0.0000 & -0.2045 & Subtle horizontal steering \\
+Center Shift Y ($\mu_y$) & -0.0001 & -0.4960 & Dominant vertical steering \\
+True Width $r_x^2$ & 1.9000 & 1.9000 & No horizontal defocusing \\
+True Width $r_y^2$ & 1.9127 & 1.9666 & +2.8\% Beam stretching \\
+Beam Tilt Angle ($\theta$) & 45.00$^\circ$ & 45.00$^\circ$ & Aligned to projection axis \\
+Covariance Term ($xy$) & 0.0077 & 0.0313 & Structural asymmetry increase \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\[
+\text{exponent} = -\frac{1}{2} \mathbf{x}^T P \mathbf{x} = -\frac{1}{2} 
+\begin{bmatrix} dx & dy \end{bmatrix} 
+\begin{bmatrix} P_{xx} & P_{xy} \\ P_{xy} & P_{yy} \end{bmatrix} 
+\begin{bmatrix} dx \\ dy \end{bmatrix}
+\]
+
+
+
+\[
+\text{exponent} = -\left( \frac{P_{xx}}{2}dx^2 + P_{xy}dxdy + \frac{P_{yy}}{2}dy^2 \right)
+\]
+
+
+\[
+\text{exponent} = -(a \cdot dx^2 + 2b \cdot dxdy + c \cdot dy^2)
+\]
+
+
+\begin{align*}
+\frac{P_{xx}}{2} = a \quad &\Rightarrow \quad P_{xx} = 2a \\
+P_{xy} = 2b \quad &\Rightarrow \quad P_{xy} = 2b \\
+\frac{P_{yy}}{2} = c \quad &\Rightarrow \quad P_{yy} = 2c
+\end{align*}
+
+
+To compute the inverse of the Precision Matrix:
+
+\[
+\det(P) = (P_{xx} \cdot P_{yy}) - (P_{xy} \cdot P_{xy})
+\]
+
+Substituting:
+
+\[
+\det(P) = (2a \cdot 2c) - (2b \cdot 2b) = 4ac - 4b^2 = \mathbf{4(ac - b^2)}
+\]
+
+
+
+\[
+\Sigma = \begin{bmatrix} \sigma_{xx} & \sigma_{xy} \\ \sigma_{xy} & \sigma_{yy} \end{bmatrix} = \frac{1}{\det(P)} \begin{bmatrix} P_{yy} & -P_{xy} \\ -P_{xy} & P_{xx} \end{bmatrix}
+\]
+
+
+
+\[
+\Sigma = \frac{1}{4(ac - b^2)} \begin{bmatrix} 2c & -2b \\ -2b & 2a \end{bmatrix}
+\]
+
+
+
+\begin{align*}
+\sigma_{xx} &= \frac{2c}{4(ac - b^2)} = \mathbf{\frac{2c}{\text{det}}} \\[1ex]
+\sigma_{yy} &= \frac{2a}{4(ac - b^2)} = \mathbf{\frac{2a}{\text{det}}} \\[1ex]
+\sigma_{xy} &= \frac{-2b}{4(ac - b^2)} = \mathbf{\frac{-2b}{\text{det}}}
+\end{align*}
+
+
+
+
+
+
+
+\newpage
+\section*{\centering{\textbf{References}}}
+
+% for polarization and angled light through aperture - https://www.aanda.org/articles/aa/full_html/2023/09/aa43156-22/aa43156-22.html  [45 tilt and linear adaptation to phase adjustment from mirror]
+
+% https://rafael-fuente.github.io/simulating-light-diffraction-with-lenses-visualizing-fourier-optics.html
+
+% \section*{\centering{\textbf{On going questions}}}
+
+
+Phase adjustment for non-flat mirror and phase array equation:
+
+% https://arxiv.org/pdf/2505.01019
+
+
+Peak Normalization - Fraunhofer function: https://blogs.bath.ac.uk/python/finding-maximum-values-from-arrays/
+
+Diffraction Scaling - Voelz, David George, and Society of Photo-optical Instrumentation Engineers. Computational Fourier Optics a MATLAB Tutorial. SPIE, 2011, https://doi.org/10.1117/3.858456.
+
+
+
+% DX verification techniques : https://labsites.rochester.edu/fienup/wp-content/uploads/2019/07/ASJ_ArbSampFTs_JOSAA2018.pdf
+
+% alpha mirror tilt (beam steering): https://scholar.afit.edu/cgi/viewcontent.cgi?article=1811&context=facpub
+
+% Numerical Methods for Physicists !!!!!! For flattening (1d in mirror tilt)
+
+% photots and visuals to explain : http://www.pmaweb.caltech.edu/Courses/ph136/yr2011/1008.1.K.pdf
+
+% for more reading and on pase shifts:
+
+  Goodman, Joseph W. Introduction to Fourier Optics. McGraw-Hill, 1968.
+
+% Non-uniform FFT - https://arxiv.org/abs/1308.6644
+
+
+\end{document}
