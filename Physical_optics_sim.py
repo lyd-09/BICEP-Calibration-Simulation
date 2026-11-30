@@ -29,7 +29,8 @@ edge_taper = 0.1 #gaussian (possibly should be .1 if considering just the amplit
 theta_1 =  45 #45 degrees
 lamda = 2e-3 #2mm
 #mainly for side by side comparisons
-theta_2 = 0
+#moves beam left and right across mirror
+theta_2 = 1.5
 type_of_mirror_analysis = "Flat"
 
 mirror_coord = np.array([2.7,1.8,4]) #m 
@@ -43,7 +44,7 @@ z_thermal = 200 #m (where thermal source is, but reccomended 2000 for Fresnel nu
 phase_gradient = 1
 k = 2 * np.pi / lamda 
 
-def ap_grid(N, dx, N_mirror, k, radius, edge_taper, phase_gradient):
+def ap_grid(N, dx, N_mirror, k, radius, edge_taper, theta_2):
     coords = (np.arange(N) - (N/2)) * dx
     x, y = np.meshgrid(coords, coords)
     # aperture calc
@@ -56,7 +57,7 @@ def ap_grid(N, dx, N_mirror, k, radius, edge_taper, phase_gradient):
 
     # beam steering across whole grid
     theta_steer = np.radians(0) # rotation angle into different quadrants
-    alpha_steer = np.radians(0) # forward/backward tilt
+    alpha_steer = np.radians(theta_2) # forward/backward tilt
 
     # tilt phase calculation for whole grid
     tilt_phase = k * (x * np.cos(theta_steer) + y * np.sin(theta_steer)) * np.tan(alpha_steer)
@@ -101,7 +102,7 @@ def load_points(filename):
     df = pd.read_csv(filename, header=2)
     df = df.rename(columns={"X (project units)": "X", "Y (project units)": "Y", "Z (project units)": "Z (um)", "Z Precision": "Z Precision (um)"})
     df = df[df.Id>12]
-    # df[['Z (um)','Z Precision (um)']] = df[['Z (um)','Z Precision (um)']]*1000000
+    df[['Z (um)','Z Precision (um)']] = df[['Z (um)','Z Precision (um)']]*1000000
     return df
 
 def bilinear_interpolation(mirror_data_1):
@@ -193,15 +194,26 @@ def fresnel(aperture,x,y, mirror_data, k):
       
     return near_field   #as reflected ONTO mirror
 
+# def apply_phase_array_nonflat(wavenumber, near, new_mirror_z):
+#     phi = wavenumber * 2 * new_mirror_z[2]
+
+#     #creating a complex phase mask
+#     phase_mask = np.exp(1j * phi)
+
+#     near_nonflat = near * phase_mask
+
+#     return near_nonflat
+
 def apply_phase_array_nonflat(wavenumber, near, new_mirror_z):
-    phi = wavenumber * 2 * new_mirror_z[2]
-
-    #creating a complex phase mask
+    # Convert z from micrometers (um) to meters (m) to match wavenumber (1/m)
+    z_meters = new_mirror_z[2] * 1e-6
+    
+    phi = wavenumber * 2 * z_meters
     phase_mask = np.exp(1j * phi)
-
+    
     near_nonflat = near * phase_mask
-
     return near_nonflat
+
 
 
 def fraunhofer(N_mirror,theta, k, near_grid, mirror_coord):
@@ -528,49 +540,58 @@ def aperture_near_fft_plots(aperture, radius, near, length, width,I_far, x_min, 
     plt.savefig(save_path) ####savefig to save_path when save_path is == true or somethin
     # plt.show()
     # plt.close()
-def  points_for_pager(df, meas, min, max, mirror_data, mirrordata,new_mirror_z):
-    fig = plt.subplots(figsize=(14,6))
+def points_for_pager(df, meas, vmin, vmax):
+    # column
+    df[meas] = pd.to_numeric(df[meas], errors='coerce')
 
-    #scatter plot
-    fig.scatter(x=df['X'], y=df['Y'], c=df[meas], s=200, vmin=min, vmax=max)
-    fig.set_aspect('equal')
-    fig.grid()
-    fig.set_title("Photogrammetry Data")
-    fig.set_xlabel('x (m)')
-    fig.set_ylabel('y (m)')
-    fig.set_xlim(-1.4, 1.6)
-    fig.colorbar(im2, ax=two, label=meas)
+    fig, ax = plt.subplots(figsize=(14, 6), dpi=100)
+    
+    im = ax.scatter(
+        x=df['X'], 
+        y=df['Y'], 
+        c=df[meas], 
+        cmap='viridis',  # High-contrast depth colormap
+        s=200, 
+        vmin=vmin, 
+        vmax=vmax
+    )
+    ax.set_aspect('equal')
+    ax.grid(True)
+    ax.set_title(f"Photogrammetry Data ({meas})")
+    ax.set_xlabel('x (m)')
+    ax.set_ylabel('y (m)')
+    ax.set_xlim(-1.4, 1.6)
+    fig.colorbar(im, ax=ax, label=meas)
 
     fig.canvas.draw()
     width, height = fig.canvas.get_width_height()
 
     exported_points = []
-    for i, (x, y, z_val) in enumerate(Set_Cold):
-        # Convert data (x, y) to pixel coordinates
+    for i, row in df.iterrows():
+        x, y, z_val = row['X'], row['Y'], row[meas]
         px, py = ax.transData.transform((x, y))
-        
-        # (flip Y because image top is 0%, plot bottom is 0)
-        x_pct = (px / width) * 100
-        y_pct = ((height - py) / height) * 100
         
         exported_points.append({
             "id": f"pt_{i}",
-            "x": round(x_pct, 2),
-            "y": round(y_pct, 2),
-            "numbers": f"X: {x}\nY: {y}\nZ (um): {z_val}"
+            "x": round((px / width) * 100, 2),
+            "y": round(((height - py) / height) * 100, 2),
+            "numbers": f"X: {x:.4f}\nY: {y:.4f}\n{meas}: {z_val:.2f}"
         })
 
     with open("cold_points.json", "w") as f:
         json.dump(exported_points, f, indent=2)
 
-    fig.savefig("cold_mirror.png")
+    fig.savefig("cold_mirror.png", dpi=100)
+    plt.close(fig)
 
-    
-    plt.show()
+
+# def mirror_plotting_cold():
+    # # mirror plotting
+    # Set_Cold = load_points(r"Mirror_data\cold.txt")
+    # points_for_pager(Set_Cold, "Z (um)", -400, 1500, mirror_data_1[0],mirror_data_1[1],new_mirror_z[2])
 def mirror_plotting_cold():
-    # mirror plotting
-    Set_Cold = load_points(r"Mirror_data\cold.txt")
-    points_for_pager(Set_Cold, "Z (um)", -400, 1500, mirror_data_1[0],mirror_data_1[1],new_mirror_z[2])
+    set_cold = load_points(r"Mirror_data\cold.txt")
+    points_for_pager(set_cold, "Z (um)", -400, 1500)
 
 def plot_log_linear(I_far, x_min,x_max, y_min, y_max, save_path):
     fig, (linear, log) = plt.subplots(1,2, figsize=(12,8))
@@ -594,7 +615,7 @@ def plot_log_linear(I_far, x_min,x_max, y_min, y_max, save_path):
     plt.tight_layout()
     plt.savefig(save_path)
 
-aperture, x, y= ap_grid(N, dx, N_mirror, k, radius, edge_taper, phase_gradient)
+aperture, x, y= ap_grid(N, dx, N_mirror, k, radius, edge_taper, theta_2)
 
 mirror_data_1, length, width, distance = mirror(dx, theta_1, mirror_coord)
 
@@ -714,25 +735,26 @@ print(f"Graphs saved to: {folder_name}")
 
 mirror_plotting_cold()
 
-# #create list of to call functions
-# tasks = [
-# (lambda path: plot_2d_gaussian(type_of_mirror_analysis, far_field, X2, Y2, fit_map_2d, residual_map, p0, path, I_far_intensity_normalized), f"Gaussian{date_time}"),
+#create list of to call functions
+tasks = [
+(lambda path: plot_2d_gaussian(type_of_mirror_analysis, far_field, X2, Y2, fit_map_2d, residual_map, p0, path, I_far_intensity_normalized), f"Gaussian{date_time}"),
 
         
-# (lambda path: plot_integral_and_peak_normalization(x_min, x_max, y_min, y_max, difference_fft_integral,difference_fft_peak, path), f"Normalization{date_time}"),
+(lambda path: plot_integral_and_peak_normalization(x_min, x_max, y_min, y_max, difference_fft_integral,difference_fft_peak, path), f"Normalization{date_time}"),
 
 
-# (lambda path: plot_difference_between_ffts(x_min,x_max, y_min, y_max, difference_fft_integral,I_far_original,I_far, path),f"FFT_compare{date_time}"), 
+(lambda path: plot_difference_between_ffts(x_min,x_max, y_min, y_max, difference_fft_integral,I_far_original,I_far, path),f"FFT_compare{date_time}"), 
 
 
-# (lambda path: aperture_near_fft_plots(aperture, radius, near, length, width,I_far, x_min, x_max, y_min, y_max, path),f"Plot Check{date_time}"),
+(lambda path: aperture_near_fft_plots(aperture, radius, near, length, width,I_far, x_min, x_max, y_min, y_max, path),f"Plot Check{date_time}"),
 
-# (lambda path: plot_log_linear(I_far, x_min,x_max, y_min, y_max, path), f"Linear and Log plots{date_time}")
+(lambda path: plot_log_linear(I_far, x_min,x_max, y_min, y_max, path), f"Linear and Log plots{date_time}")
 
-# ]
+]
 
 
-# #call the functions to save them in the graphs folder
-# for function, plot_name in tasks:
-#     file_path = os.path.join(folder_name, f"{plot_name}.png")
-#     function(file_path)
+#call the functions to save them in the graphs folder
+for function, plot_name in tasks:
+    file_path = os.path.join(folder_name, f"{plot_name}.png")
+    function(file_path)
+

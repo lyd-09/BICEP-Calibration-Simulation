@@ -1,7 +1,7 @@
-# 1. Ignore all .png and .txt files everywhere
+# Ignore all 
 *.png
 *.txt
 
-# 2. Re-include .png and .txt files inside your specific folder
+# Re-include .png and .txt files
 !Plot_pager/**/*.png
 !Plot_pager/**/*.txt

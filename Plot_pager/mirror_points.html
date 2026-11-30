@@ -5,7 +5,7 @@
   <title>Dynamic Points + Figure Pager</title>
   <link rel="stylesheet" href="pager.css">
   <style>
-    /* Container holds both the main image and the floating points */
+    
     .image-stage {
       position: relative;
       display: inline-block;
@@ -15,24 +15,32 @@
       max-width: 100%;
     }
 
-    /* Styling for each dynamically generated point */
     .data-point {
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      background-color: #ff3b30;
-      border: 2px solid #ffffff;
-      border-radius: 50%;
-      transform: translate(-50%, -50%); /* Centers dot on exact X/Y */
-      cursor: pointer;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
-    }
-    .data-point:hover {
-      background-color: #ffcc00;
-      transform: translate(-50%, -50%) scale(1.3);
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    background-color: transparent;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    /* Floating hover box for your number data */
+    .data-point:hover {
+    background-color: rgba(255, 255, 255, 0.25);
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #000000;
+    transform: translate(-50%, -50%) scale(1.25);
+    }
+
+    .data-point.active {
+    border-color: #ff3b30;
+    box-shadow: 0 0 0 2px #ffffff;
+    }
+
+
+    /* Floating hover box for number data */
     #hover-tooltip {
       position: fixed;
       display: none;
@@ -50,78 +58,97 @@
 </head>
 <body>
 
-  <!-- 1. MAIN IMAGE STAGE -->
   <div class="image-stage" id="stage">
-    <img src="Cold_REAL.png" alt="Main Plot">
-    <!-- JavaScript will inject your points here -->
+    <img src="cold_mirror.png" alt="Main Plot">
   </div>
 
-  <!-- Hover tooltip -->
   <div id="hover-tooltip"></div>
 
-  <!-- 2. PAGER DETAIL VIEW (Appears when a point is clicked) -->
   <div id="detail-section" style="display: none; margin-top: 20px;">
+    <h3 id="selected-point-title"></h3>
+    <pre id="selected-point-data"></pre>
     <img id="detail_plot" src="" alt="Point Detail">
   </div>
 
   <script src="pager.js"></script>
   <script>
-    // EXAMPLE OUTPUT FROM YOUR FUNCTION
-    // Replace or populate this array from your function (x and y as 0-100 percentages)
-    function getPointsData() {
-      return [
-        { id: "pt1", x: 25.5, y: 40.0, numbers: "Temp: 72.4\nPressure: 101.3" },
-        { id: "pt2", x: 61.2, y: 33.8, numbers: "Temp: 85.1\nPressure: 98.7" },
-        { id: "pt3", x: 48.0, y: 76.5, numbers: "Temp: 64.9\nPressure: 104.2" }
-      ];
-    }
+    fetch('cold_points.json')
+      .then(function(response) {
+        if (!response.ok) throw new Error('Could not load cold_points.json');
+        return response.json();
+      })
+      .then(function(points) {
+        var pager = new Pager();
+        var pointIds = points.map(function(p) { return p.id; });
 
-    var points = getPointsData();
+        var opts = {
+          'Point|pt': pointIds,
+          'View|view': ['Spectrum|spec', 'Time Series|time']
+        };
 
-    // INITIALIZE PAGER WITH YOUR DYNAMIC POINT IDS
-    var pager = new Pager();
-    var pointIds = points.map(function(p) { return p.id; });
+        pager.link('#detail_plot', opts, function(p) {
+          return 'images/' + p.pt + '_' + p.view + '.png';
+        });
 
-    var opts = {
-      'Point|pt': pointIds,
-      'View|view': ['Spectrum|spec', 'Time Series|time'] // Optional sub-images per point
-    };
+        // RENDER POINTS
+        var stage = document.getElementById('stage');
+        var tooltip = document.getElementById('hover-tooltip');
 
-    pager.link('#detail_plot', opts, function(p) {
-      return 'images/' + p.pt + '_' + p.view + '.png';
-    });
+        points.forEach(function(pt) {
+          var dot = document.createElement('div');
+          dot.className = 'data-point';
+          dot.style.left = pt.x + '%';
+          dot.style.top = pt.y + '%';
 
-    // RENDER POINTS ON THE IMAGE
-    var stage = document.getElementById('stage');
-    var tooltip = document.getElementById('hover-tooltip');
+          // Hover: Show X, Y, Z numbers
+          dot.addEventListener('mousemove', function(e) {
+            tooltip.style.display = 'block';
+            tooltip.style.left = (e.clientX + 14) + 'px';
+            tooltip.style.top = (e.clientY + 14) + 'px';
+            tooltip.textContent = pt.numbers;
+          });
 
-    points.forEach(function(pt) {
-      var dot = document.createElement('div');
-      dot.className = 'data-point';
-      dot.style.left = pt.x + '%';
-      dot.style.top = pt.y + '%';
+          dot.addEventListener('mouseout', function() {
+            tooltip.style.display = 'none';
+          });
 
-      // Hover: Show number data
-      dot.addEventListener('mousemove', function(e) {
-        tooltip.style.display = 'block';
-        tooltip.style.left = (e.clientX + 14) + 'px';
-        tooltip.style.top = (e.clientY + 14) + 'px';
-        tooltip.textContent = pt.numbers;
+          
+          dot.addEventListener('click', function() {
+            document.getElementById('detail-section').style.display = 'block';
+            document.getElementById('selected-point-title').textContent = 'Selected: ' + pt.id;
+            document.getElementById('selected-point-data').textContent = pt.numbers;
+            pager.setparams({ pt: pt.id });
+          });
+
+          stage.appendChild(dot);
+        });
+      })
+      .catch(function(err) {
+        console.error(err);
       });
 
-      dot.addEventListener('mouseout', function() {
-        tooltip.style.display = 'none';
-      });
-
-      // Click: Open Pager and switch to this point's images
       dot.addEventListener('click', function() {
-        document.getElementById('detail-section').style.display = 'block';
-        pager.setparams({ pt: pt.id });
-      });
+    
+        document.querySelectorAll('.data-point.active').forEach(function(el) {
+            el.classList.remove('active');
+        });
 
-      stage.appendChild(dot);
+        dot.classList.add('active');
+
+        //Show the detail section
+        document.getElementById('detail-section').style.display = 'block';
+        document.getElementById('selected-point-title').textContent = 'Selected: ' + pt.id;
+        document.getElementById('selected-point-data').textContent = pt.numbers;
+        pager.setparams({ pt: pt.id });
+        });
+        pager.link('#detail_plot', opts, function(p) {
+    return 'images/' + p.pt + '_' + p.view + '.png';
     });
+    pager.reset(); 
+
+
   </script>
+
 
 </body>
 </html>

@@ -101,13 +101,7 @@ Pager.prototype.serialize = function() {
 }
 
 /**
- * Pager.deserialize(query)
- *
- * Given the query component of the path, decode the string and set the
- * pager options to the provided values.
- *
- * This method will be automatically called on page load if pager options have
- * been set.
+ * This method will be automatically called on page load if pager options have been set.
  */
 Pager.prototype.deserialize = function(query) {
     /* Modeled on https://stackoverflow.com/a/2880929 */
