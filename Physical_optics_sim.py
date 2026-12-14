@@ -56,11 +56,15 @@ def ap_grid(N, dx, N_mirror, k, radius, edge_taper, theta_2):
     amplitude_profile = np.exp(-alpha * r**2)
 
     # beam steering across whole grid
-    theta_steer = np.radians(0) # rotation angle into different quadrants
-    alpha_steer = np.radians(theta_2) # forward/backward tilt
+    theta_steer = np.radians(0) # rotation angle into different quadrants (phi)
+    alpha_steer = np.radians(theta_2) # forward/backward tilt (theta)
+
+    #to help with verifying coordinate transforms and plane propagations
+    psi_x = k * np.sin(theta_steer) * np.cos(alpha_steer)
+    psi_y = k * np.sin(theta_steer) * np.sin(alpha_steer)
 
     # tilt phase calculation for whole grid
-    tilt_phase = k * (x * np.cos(theta_steer) + y * np.sin(theta_steer)) * np.tan(alpha_steer)
+    tilt_phase = psi_x * x + psi_y * y
     adjustment = np.exp(1j * tilt_phase)
 
     full_steered_field = amplitude_profile * adjustment
@@ -70,7 +74,7 @@ def ap_grid(N, dx, N_mirror, k, radius, edge_taper, theta_2):
     aperture[inside] = full_steered_field[inside]
 
 
-    return aperture, x, y
+    return aperture, x, y, psi_x, psi_y
 
 def mirror(dx, theta, mirror_coord):
 
